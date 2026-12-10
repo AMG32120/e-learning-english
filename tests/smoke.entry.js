@@ -16,6 +16,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { useAuthStore } from '../src/stores/auth'
 import { useProgressStore, migrateProgress } from '../src/stores/progress'
 import { getUnlockedCorpusWords } from '../src/services/visibilityFilter'
+import { buildDailyPlan } from '../src/services/dailyPlan'
 
 /* 词库 JSON 注入（Node 环境直接读文件，等价于浏览器的启动预载）
    分批文件按顺序合并，与 wordData.preloadWordData 的行为保持一致。 */
@@ -232,11 +233,13 @@ globalThis.window = globalThis
 const pinia = createPinia()
 setActivePinia(pinia)
 
-t('注册→登录→用户数据读写', async () => {
+t('本地会话→用户数据读写（云端账号架构）', () => {
   const auth = useAuthStore()
-  const r = await auth.register({ username: 'tester', password: '123456' })
-  ok(r && r.ok !== false, '注册失败: ' + JSON.stringify(r))
-  ok(auth.isLoggedIn, '注册后未登录')
+  saveUserData('tester', getUserData('tester'))
+  setSession('tester')
+  auth.session = 'tester'
+  auth._loadUserData()
+  ok(auth.isLoggedIn, '会话恢复后未登录')
   const prog = useProgressStore()
   prog.loadForCurrentUser()
   prog.completeStage('L1-1', 3)
@@ -244,17 +247,17 @@ t('注册→登录→用户数据读写', async () => {
   ok(saved.progress.stages['L1-1'] && saved.progress.stages['L1-1'].completed, '进度未持久化')
 })
 
-t('重复用户名注册被拒', async () => {
+t('离线注册明确失败（账号体系全云端）', async () => {
   const auth = useAuthStore()
   const r = await auth.register({ username: 'tester', password: 'abc123' })
-  ok(r && r.ok === false, '重复注册未拒绝')
+  ok(r && r.ok === false, '离线注册应失败')
 })
 
-t('重新登录后进度恢复', async () => {
+t('重新载入本地会话后进度恢复', () => {
   const auth = useAuthStore()
   auth.logout()
-  const r = await auth.login({ username: 'tester', password: '123456' })
-  ok(r && r.ok !== false, '登录失败: ' + JSON.stringify(r))
+  setSession('tester')
+  auth.refresh()
   const prog = useProgressStore()
   prog.loadForCurrentUser()
   ok(prog.stages['L1-1'] && prog.stages['L1-1'].completed, '进度未恢复')
@@ -274,6 +277,36 @@ t('跨等级解锁：L1 全通后 L2 解锁', () => {
   for (let i = 1; i <= 6; i++) prog.completeStage(`L1-${i}`, 3)
   ok(prog.isLevelUnlocked(2), 'L2 应解锁')
   ok(!prog.isLevelUnlocked(3), 'L3 不应解锁')
+})
+
+t('每日计划：任务时长、路由和完成状态正确', () => {
+  const plan = buildDailyPlan({ dateKey: '2026-12-10', minutes: 120, recommendedStage: 'L2-3', reviewDueCount: 2, completedTasks: { review: 123 } })
+  eq(plan.tasks.length, 5, '任务数量')
+  eq(plan.minutes, 120, '计划时长')
+  eq(plan.tasks.reduce((sum, task) => sum + task.minutes, 0), 120, '任务时长合计')
+  eq(plan.tasks.find((task) => task.id === 'lesson').route, '/stage/L2-3', '主线路由')
+  eq(plan.completedCount, 1, '完成数量')
+  eq(plan.percent, 20, '完成百分比')
+})
+
+t('每日计划：完成关卡后自动勾选主线任务并持久化', () => {
+  const auth = useAuthStore()
+  const prog = useProgressStore()
+  prog.loadForCurrentUser()
+  prog.completePlanTask('listening')
+  prog.completeStage('L1-2', 3)
+  const saved = getUserData(auth.username)
+  ok(saved.dailyPlan.tasks.find((task) => task.id === 'lesson').completedAt, '主线任务未自动完成')
+  ok(saved.dailyPlan.tasks.find((task) => task.id === 'listening').completedAt, '已完成任务丢失')
+})
+
+t('每日计划：切换时长保留当天完成状态', () => {
+  const prog = useProgressStore()
+  prog.loadForCurrentUser()
+  prog.completePlanTask('vocab')
+  prog.setPlanMinutes(60)
+  eq(prog.dailyPlan.minutes, 60, '时长未切换')
+  ok(prog.dailyPlan.tasks.find((task) => task.id === 'vocab').completedAt, '切换时长后完成状态丢失')
 })
 
 t('退出登录清空会话', () => {

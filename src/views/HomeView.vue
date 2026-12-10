@@ -1,341 +1,152 @@
 <template>
   <div class="page-container home">
-    <h1 class="page-title">你好，{{ auth.nickname }}</h1>
-    <p class="page-subtitle">{{ todayGreeting }}，今天也要加油闯关！</p>
-
-    <!-- 今日推荐 -->
-    <div class="card home-recommend" @click="goRecommended">
-      <div class="recommend-label">今日推荐关卡</div>
-      <div class="recommend-title">{{ recommendStage.title }}</div>
-      <div class="recommend-desc">{{ recommendStage.desc }}</div>
-      <button class="btn btn-primary">开始闯关</button>
-    </div>
-
-    <!-- 今日目标 -->
-    <router-link
-      v-if="goal > 0"
-      to="/report"
-      class="card home-goal"
-      :class="{ 'home-goal-done': goalReached }"
-    >
-      <div class="goal-ring">
-        <svg viewBox="0 0 88 88" class="goal-svg" aria-hidden="true">
-          <circle class="goal-track" cx="44" cy="44" r="36" />
-          <circle
-            class="goal-fill"
-            cx="44"
-            cy="44"
-            r="36"
-            :stroke-dasharray="goalCircumference"
-            :stroke-dashoffset="goalDashOffset"
-          />
-        </svg>
-        <div class="goal-ring-text">
-          <span class="goal-percent">{{ goalPercent }}%</span>
-        </div>
+    <header class="home-header">
+      <div>
+        <h1 class="page-title">{{ todayGreeting }}，{{ auth.nickname }}</h1>
+        <p class="page-subtitle">专注今天的计划，比一次学很多更重要。</p>
       </div>
-      <div class="goal-info">
-        <div class="goal-title">
-          今日目标
-          <span v-if="goalReached" class="goal-badge">已达成 🎉</span>
-        </div>
-        <div class="goal-count">{{ todayCount }} <span class="goal-unit">/ {{ goal }} 题</span></div>
-        <div class="goal-hint">{{ goalHint }}</div>
-      </div>
-    </router-link>
+      <span class="home-date">{{ dateLabel }}</span>
+    </header>
 
-    <!-- 复习提醒 -->
-    <router-link v-if="progress.reviewDueCount > 0" to="/review" class="alert alert-warn home-review">
-      你有 {{ progress.reviewDueCount }} 个待复习内容，点击开始间隔复习
-    </router-link>
-
-    <!-- 每日一句 -->
-    <div class="card home-daily">
-      <div class="daily-head">
-        <span class="daily-label">每日一句</span>
-        <span v-if="!dailyUnlocked" class="daily-lock">完成 L1 第 1 关后开放</span>
+    <section class="card home-plan">
+      <div class="home-plan-head">
+        <div>
+          <span class="section-label">今日学习计划</span>
+          <h2>{{ nextTask ? nextTask.title : '今天的任务已全部完成' }}</h2>
+        </div>
+        <div class="home-plan-percent">{{ plan.percent }}<span>%</span></div>
       </div>
-      <template v-if="dailyUnlocked">
-        <div class="daily-en">
-          <span>{{ dailySentence.en }}</span>
-          <TtsButton :text="dailySentence.en" :rate="0.8" />
-        </div>
-        <p class="daily-zh">{{ dailySentence.zh }}</p>
-        <p class="daily-tip">{{ dailySentence.tip }}</p>
-      </template>
-      <p v-else class="daily-zh">🔒 每日一句尚未开放</p>
-    </div>
-
-    <!-- 总体进度 -->
-    <div class="card home-stats">
-      <div class="stats-grid">
-        <div class="stat-item">
-          <div class="stat-num">{{ progress.totalCompletedStages }}/{{ availableTotal }}</div>
-          <div class="stat-label">已通关关卡</div>
-        </div>
-        <div class="stat-item">
-          <div class="stat-num">{{ progress.checkedInToday ? '已打卡' : '未打卡' }}</div>
-          <div class="stat-label">今日打卡</div>
-        </div>
-        <div class="stat-item">
-          <div class="stat-num">{{ progress.badges.length }}</div>
-          <div class="stat-label">成就徽章</div>
-        </div>
+      <p class="home-plan-meta">
+        已完成 {{ plan.completedCount }} / {{ plan.tasks.length }} 项 · 计划约 {{ plan.minutes }} 分钟
+      </p>
+      <div class="home-plan-bar" aria-hidden="true">
+        <div class="home-plan-fill" :style="{ width: plan.percent + '%' }"></div>
       </div>
-      <div class="home-progress-bar">
-        <div class="progress-bar">
-          <div
-            class="progress-fill"
-            :style="{ width: overallPercent + '%' }"
-          ></div>
-        </div>
-        <div class="home-progress-text">总体完成度 {{ overallPercent }}%</div>
+      <div class="home-plan-actions">
+        <router-link :to="nextTask ? nextTask.route : '/plan'" class="btn btn-primary">
+          {{ nextTask ? '继续学习' : '查看今日计划' }}
+        </router-link>
+        <router-link to="/plan" class="btn btn-ghost">全部任务</router-link>
       </div>
-    </div>
+    </section>
 
-    <!-- 快捷入口 -->
-    <div class="home-actions">
-      <router-link to="/map" class="btn btn-soft">闯关地图</router-link>
-      <router-link to="/quiz" class="btn btn-soft">随机测验</router-link>
-      <router-link to="/review" class="btn btn-soft">间隔复习</router-link>
-      <router-link to="/listen" class="btn btn-soft">🎧 磨耳朵</router-link>
-      <router-link to="/report" class="btn btn-ghost">📊 学习周报</router-link>
-      <router-link to="/progress" class="btn btn-ghost">学习进度</router-link>
-    </div>
+    <section class="card home-overview">
+      <div class="section-label">学习概览</div>
+      <div class="home-stats">
+        <router-link to="/progress" class="home-stat">
+          <strong>{{ completedStages }}<span> / {{ availableTotal }}</span></strong>
+          <span>已通关卡</span>
+        </router-link>
+        <router-link to="/review" class="home-stat">
+          <strong>{{ reviewDueCount }}</strong>
+          <span>待复习</span>
+        </router-link>
+        <router-link to="/progress" class="home-stat">
+          <strong>{{ overallPercent }}<span>%</span></strong>
+          <span>总进度</span>
+        </router-link>
+      </div>
+      <router-link v-if="reviewDueCount > 0" to="/review" class="home-review-link">
+        有 {{ reviewDueCount }} 项内容等待复习，优先巩固 →
+      </router-link>
+    </section>
+
+    <section class="home-quick">
+      <router-link to="/map" class="quick-item">
+        <span class="quick-icon">▶</span>
+        <span><strong>关卡学习</strong><small>沿主线循序渐进</small></span>
+      </router-link>
+      <router-link to="/practice" class="quick-item">
+        <span class="quick-icon">✦</span>
+        <span><strong>专项训练</strong><small>听力、口语与写作</small></span>
+      </router-link>
+      <router-link to="/report" class="quick-item">
+        <span class="quick-icon">↗</span>
+        <span><strong>学习周报</strong><small>回顾近期投入与效果</small></span>
+      </router-link>
+    </section>
   </div>
 </template>
 
 <script setup>
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useProgressStore } from '../stores/progress'
-import { LEVELS, getStageById } from '../data/levels'
-import { getDailySentenceByDate } from '../data/daily'
-import TtsButton from '../components/TtsButton.vue'
+import { LEVELS } from '../data/levels'
 
-const router = useRouter()
 const auth = useAuthStore()
 const progress = useProgressStore()
-
+const plan = computed(() => progress.dailyPlan || progress.ensureDailyPlan())
+const nextTask = computed(() => plan.value.tasks.find((task) => !task.completedAt))
 const availableTotal = LEVELS.reduce(
-  (sum, lv) => sum + lv.stages.filter((s) => s.available !== false).length,
+  (sum, level) => sum + level.stages.filter((stage) => stage.available !== false).length,
   0
 )
-
-/* 每日一句：完成 L1 第 1 关后开放 */
-const dailyUnlocked = computed(() => {
-  const st = progress.data && progress.data.progress.stages['L1-1']
-  return !!(st && st.completed)
-})
-
-const dailySentence = computed(() => getDailySentenceByDate(new Date()))
-
-const recommendStage = computed(() => getStageById(progress.recommendedStage) || { title: '未知关卡', desc: '' })
-
-const overallPercent = computed(() => {
-  if (!availableTotal) return 0
-  return Math.round((progress.totalCompletedStages / availableTotal) * 100)
-})
-
-/* 每日目标进度 */
-const goal = computed(() => progress.dailyGoal)
-const todayCount = computed(() => progress.todayStudyCount)
-const goalPercent = computed(() => progress.todayGoalPercent)
-const goalReached = computed(() => goal.value > 0 && todayCount.value >= goal.value)
-const goalCircumference = (2 * Math.PI * 36).toFixed(1)
-const goalDashOffset = computed(() => {
-  const c = 2 * Math.PI * 36
-  return (c * (1 - goalPercent.value / 100)).toFixed(1)
-})
-const goalHint = computed(() => {
-  if (!goal.value) return ''
-  if (goalReached.value) return '今天的任务完成啦，继续保持！'
-  const left = goal.value - todayCount.value
-  if (progress.reviewDueCount > 0) return `还差 ${left} 题达标，先复习 ${progress.reviewDueCount} 项吧`
-  return `还差 ${left} 题达标，加油！`
-})
-
+const completedStages = computed(() => progress.totalCompletedStages)
+const reviewDueCount = computed(() => progress.reviewDueCount)
+const overallPercent = computed(() => availableTotal ? Math.round(completedStages.value / availableTotal * 100) : 0)
 const todayGreeting = computed(() => {
-  const h = new Date().getHours()
-  if (h < 6) return '夜深了'
-  if (h < 12) return '早上好'
-  if (h < 18) return '下午好'
+  const hour = new Date().getHours()
+  if (hour < 6) return '夜深了'
+  if (hour < 12) return '早上好'
+  if (hour < 18) return '下午好'
   return '晚上好'
 })
-
-function goRecommended() {
-  const st = recommendStage.value
-  if (st && st.available !== false && progress.isStageUnlocked(st.id)) {
-    router.push(`/stage/${st.id}`)
-  } else {
-    router.push('/map')
-  }
-}
+const dateLabel = computed(() => new Intl.DateTimeFormat('zh-CN', {
+  month: 'long',
+  day: 'numeric',
+  weekday: 'long'
+}).format(new Date()))
 </script>
 
 <style scoped>
-.home-recommend {
-  cursor: pointer;
+.home-header {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-  margin-bottom: var(--space-md);
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-bottom: var(--space-lg);
 }
-
-.recommend-label {
-  font-size: 13px;
-  color: var(--c-text-muted);
-}
-
-.recommend-title {
-  font-size: 22px;
-  font-weight: 800;
-  color: var(--c-primary);
-}
-
-.recommend-desc {
-  font-size: 14px;
+.home-date {
   color: var(--c-text-secondary);
+  font-size: 13px;
+  white-space: nowrap;
+  padding-top: 10px;
+}
+.section-label {
+  display: block;
+  color: var(--c-primary);
+  font-size: 13px;
+  font-weight: 600;
   margin-bottom: var(--space-xs);
 }
-
-.home-review {
-  margin-bottom: var(--space-md);
-}
-
-/* 今日目标 */
-.home-goal {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  margin-bottom: var(--space-md);
-  color: inherit;
-  text-decoration: none;
-}
-
-.home-goal-done {
-  border-color: var(--c-accent);
-}
-
-.goal-ring {
-  position: relative;
-  width: 88px;
-  height: 88px;
-  flex: 0 0 88px;
-}
-
-.goal-svg {
-  width: 88px;
-  height: 88px;
-  transform: rotate(-90deg);
-}
-
-.goal-track {
-  fill: none;
-  stroke: var(--c-border, #e5e7eb);
-  stroke-width: 8;
-}
-
-.goal-fill {
-  fill: none;
-  stroke: var(--c-primary, #3b82f6);
-  stroke-width: 8;
-  stroke-linecap: round;
-  transition: stroke-dashoffset 0.6s ease;
-}
-
-.home-goal-done .goal-fill {
-  stroke: var(--c-accent);
-}
-
-.goal-ring-text {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.goal-percent {
-  font-size: 17px;
-  font-weight: 800;
-  color: var(--c-primary);
-}
-
-.goal-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.goal-title {
-  font-size: 13px;
-  color: var(--c-text-muted);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.goal-badge {
-  font-size: 12px;
-  color: var(--c-accent);
-  font-weight: 700;
-}
-
-.goal-count {
-  font-size: 24px;
-  font-weight: 800;
-  color: var(--c-text);
-  margin: 2px 0;
-}
-
-.goal-unit {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--c-text-secondary);
-}
-
-.goal-hint {
-  font-size: 13px;
-  color: var(--c-text-secondary);
-}
-
-.home-daily {
-  margin-bottom: var(--space-md);
-}
-
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-sm);
-  margin-bottom: var(--space-md);
-}
-
-.stat-item {
-  text-align: center;
-}
-
-.stat-num {
-  font-size: 22px;
-  font-weight: 800;
-  color: var(--c-primary);
-}
-
-.stat-label {
-  font-size: 13px;
-  color: var(--c-text-secondary);
-}
-
-.home-progress-text {
-  font-size: 13px;
-  color: var(--c-text-secondary);
-  margin-top: var(--space-xs);
-}
-
-.home-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  margin-top: var(--space-md);
+.home-plan { border-left: 4px solid var(--c-primary); }
+.home-plan-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); }
+.home-plan h2 { font-size: 22px; line-height: 1.4; }
+.home-plan-percent { color: var(--c-primary); font-size: 32px; font-weight: 800; white-space: nowrap; }
+.home-plan-percent span { font-size: 16px; }
+.home-plan-meta { color: var(--c-text-secondary); font-size: 13px; margin: 8px 0 12px; }
+.home-plan-bar { height: 8px; border-radius: 999px; background: var(--c-primary-light); overflow: hidden; }
+.home-plan-fill { height: 100%; border-radius: inherit; background: var(--c-primary); transition: width 0.3s ease; }
+.home-plan-actions { display: flex; gap: var(--space-sm); margin-top: var(--space-md); }
+.home-overview { margin-top: var(--space-md); }
+.home-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-sm); }
+.home-stat { display: flex; flex-direction: column; align-items: center; gap: 4px; color: inherit; text-decoration: none; padding: 8px 4px; }
+.home-stat strong { color: var(--c-primary); font-size: 24px; }
+.home-stat strong span { color: var(--c-text-secondary); font-size: 13px; font-weight: 500; }
+.home-stat > span { color: var(--c-text-secondary); font-size: 13px; }
+.home-review-link { display: block; margin-top: var(--space-md); padding-top: var(--space-md); border-top: 1px solid var(--c-border); color: var(--c-primary); font-size: 13px; text-decoration: none; }
+.home-quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-md); margin-top: var(--space-md); }
+.quick-item { display: flex; align-items: center; gap: 10px; padding: 16px; border: 1px solid var(--c-border); border-radius: 14px; background: var(--c-bg-card); color: inherit; text-decoration: none; }
+.quick-icon { display: grid; place-items: center; flex: 0 0 34px; height: 34px; border-radius: 10px; background: var(--c-primary-light); color: var(--c-primary); font-weight: 700; }
+.quick-item strong { display: block; font-size: 14px; }
+.quick-item small { display: block; margin-top: 3px; color: var(--c-text-secondary); font-size: 12px; }
+@media (max-width: 640px) {
+  .home-header { flex-direction: column; gap: 0; }
+  .home-date { padding-top: 0; }
+  .home-plan h2 { font-size: 19px; }
+  .home-plan-percent { font-size: 27px; }
+  .home-quick { grid-template-columns: 1fr; gap: var(--space-sm); }
+  .quick-item { padding: 13px 16px; }
 }
 </style>

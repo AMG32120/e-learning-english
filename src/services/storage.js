@@ -85,6 +85,8 @@ export function buildDefaultUserData() {
     onboardingDone: false,
     placementDone: false,
     dailyGoal: 20, // 每日学习目标（题/词次），0 表示不设目标
+    planMinutes: 90, // 每日计划时长：60 / 90 / 120 分钟
+    dailyPlan: null, // 当日学习计划与任务完成状态
     prefs: {
       ttsGender: 'female', // 发音偏好：'female' | 'male'
       studyMode: 'stage'   // 学习模式：'stage' 关卡模式 | 'free' 自由模式
@@ -118,6 +120,8 @@ export function getUserData(username) {
       ...data,
       profile: { ...def.profile, ...(data.profile || {}) },
       progress: { ...def.progress, ...(data.progress || {}) },
+      planMinutes: [60, 90, 120].includes(Number(data.planMinutes)) ? Number(data.planMinutes) : def.planMinutes,
+      dailyPlan: data.dailyPlan && data.dailyPlan.date ? data.dailyPlan : null,
       reviewPool: data.reviewPool || {},
       checkins: data.checkins || {},
       badges: data.badges || [],
@@ -288,6 +292,20 @@ export function mergeUserData(base, incoming) {
         ? sa.dailySentence
         : sb.dailySentence) || { date: '', key: '' }
   }
+
+  // 每日计划：保留较新的任务状态；不同日期时以日期较新者为准
+  const planA = base.dailyPlan
+  const planB = incoming.dailyPlan
+  if (planA && planB) {
+    merged.dailyPlan = (planA.date === planB.date)
+      ? ((planA.updatedAt || 0) >= (planB.updatedAt || 0) ? planA : planB)
+      : (planA.date > planB.date ? planA : planB)
+  } else {
+    merged.dailyPlan = planA || planB || null
+  }
+  merged.planMinutes = [60, 90, 120].includes(Number(incoming.planMinutes))
+    ? Number(incoming.planMinutes)
+    : [60, 90, 120].includes(Number(base.planMinutes)) ? Number(base.planMinutes) : 90
 
   // 生词本：按 itemKey 并集
   merged.wordbook = [...new Set([...(base.wordbook || []), ...(incoming.wordbook || [])])]

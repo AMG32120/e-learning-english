@@ -1,17 +1,17 @@
 <template>
   <nav class="bottom-tab">
     <div class="bottom-tab-inner">
-      <router-link to="/" class="bottom-tab-item">
+      <router-link to="/plan" class="bottom-tab-item">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d="M12 3 3 11h2v9h5v-6h4v6h5v-9h2L12 3z" />
+          <path d="M7 2h2v2h6V2h2v2h3v18H4V4h3V2zm0 6v2h10V8H7zm0 6v2h10v-2H7z" />
         </svg>
-        <span>首页</span>
+        <span>今日</span>
       </router-link>
       <router-link to="/map" class="bottom-tab-item">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M9 3 3.5 5v16l5.5-2 6 2 5.5-2V3L15 5l-6-2zm0 2.2 6-2 6 2v13.6l-5.5 2-6-2-5.5 2V5.2z" />
         </svg>
-        <span>地图</span>
+        <span>学习</span>
       </router-link>
       <router-link to="/practice" class="bottom-tab-item">
         <svg class="tab-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

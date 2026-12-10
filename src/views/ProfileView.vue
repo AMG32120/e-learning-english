@@ -98,25 +98,23 @@
       </button>
     </div>
 
-    <!-- 每日学习目标 -->
+    <!-- 每日计划时长 -->
     <div class="card profile-goal">
-      <h2 class="card-title">每日学习目标</h2>
-      <p class="data-tip">设定每天要完成的题量，首页会用进度环跟踪今日完成情况。</p>
+      <h2 class="card-title">每日计划时长</h2>
+      <p class="data-tip">根据自己的时间选择计划长度，今日任务会自动调整，已完成的任务不会丢失。</p>
       <div class="goal-options">
         <button
-          v-for="opt in GOAL_OPTIONS"
-          :key="opt.value"
+          v-for="minutes in planMinutes"
+          :key="minutes"
           class="goal-option"
-          :class="{ active: progress.dailyGoal === opt.value }"
-          @click="chooseGoal(opt.value)"
+          :class="{ active: progress.dailyPlan?.minutes === minutes }"
+          @click="progress.setPlanMinutes(minutes)"
         >
-          <span class="goal-option-num">{{ opt.value === 0 ? '不设' : opt.value }}</span>
-          <span class="goal-option-label">{{ opt.label }}</span>
+          <span class="goal-option-num">{{ minutes }}</span>
+          <span class="goal-option-label">分钟</span>
         </button>
       </div>
-      <p class="goal-today" v-if="progress.dailyGoal > 0">
-        今日已完成 <strong>{{ progress.todayStudyCount }}</strong> / {{ progress.dailyGoal }} 题（{{ progress.todayGoalPercent }}%）
-      </p>
+      <p class="goal-today">今日计划已完成 <strong>{{ progress.dailyPlan?.completedCount || 0 }}</strong> / {{ progress.dailyPlan?.tasks.length || 5 }} 项</p>
     </div>
 
     <!-- 进度管理：重置学习进度（学习进度已自动云同步，无需手动备份） -->
@@ -149,6 +147,7 @@ import { useAuthStore } from '../stores/auth'
 import { useProgressStore } from '../stores/progress'
 import { useThemeStore, THEMES } from '../stores/theme'
 import { studyMode, setStudyMode } from '../services/studyMode'
+import { PLAN_MINUTES } from '../services/dailyPlan'
 import {
   speak,
   stopSpeak,
@@ -200,22 +199,11 @@ const VOICE_OPTIONS = [
 const currentGender = ref(getVoiceGender())
 const previewing = ref(false)
 
-/* 每日目标档位 */
-const GOAL_OPTIONS = [
-  { value: 10, label: '轻松' },
-  { value: 20, label: '标准' },
-  { value: 30, label: '进阶' },
-  { value: 50, label: '冲刺' },
-  { value: 0, label: '关闭' }
-]
+const planMinutes = PLAN_MINUTES
 
 /* 学习模式切换（关卡模式 / 自由模式），立即生效 */
 function chooseMode(m) {
   setStudyMode(m)
-}
-
-function chooseGoal(n) {
-  progress.setDailyGoal(n)
 }
 
 function chooseVoice(gender) {

@@ -13,6 +13,7 @@ import { getWordsL2, getL5Themes } from '../services/wordData'
 import { findWord } from '../services/dictionary'
 import { useAuthStore } from './auth'
 import { isFreeMode } from '../services/studyMode'
+import { buildDailyPlan, normalizePlanMinutes } from '../services/dailyPlan'
 
 function pad(n) {
   return n < 10 ? `0${n}` : `${n}`
@@ -272,6 +273,13 @@ export const useProgressStore = defineStore('progress', {
       return s.data.progress.recommendedStage || 'L1-1'
     },
 
+    /* 当日学习计划；尚未生成时返回 null */
+    dailyPlan(s) {
+      return s.data && s.data.dailyPlan && s.data.dailyPlan.date === todayKey() ? s.data.dailyPlan : null
+    },
+
+    planMinutes: (s) => normalizePlanMinutes(s.data && s.data.planMinutes),
+
     /* 今日是否已打卡 */
     checkedInToday(s) {
       return !!(s.data && s.data.checkins && s.data.checkins[todayKey()])
@@ -436,6 +444,7 @@ export const useProgressStore = defineStore('progress', {
         // 等级细分后的进度兼容迁移（幂等；有变更即持久化）
         if (migrateProgress(this.data)) this._persist()
         this._normalizeReviewPool()
+        this.ensureDailyPlan()
       } else {
         this.data = null
       }
@@ -454,6 +463,8 @@ export const useProgressStore = defineStore('progress', {
         theme: this.data.theme,
         onboardingDone: this.data.onboardingDone,
         dailyGoal: this.data.dailyGoal,
+        planMinutes: this.data.planMinutes,
+        dailyPlan: null,
         prefs: { ...this.data.prefs }
       }
       // auth 层快照同步（placementDone 归零后 _persist 不会用旧值覆盖回来）
@@ -541,6 +552,59 @@ export const useProgressStore = defineStore('progress', {
 
     /* ---------- 每日学习统计（拼写/听写/测验/关卡/复习） ---------- */
 
+    /* 生成或刷新当日计划；保留已完成任务和用户选择的时长 */
+    ensureDailyPlan() {
+      if (!this.data) return null
+      const old = this.data.dailyPlan
+      const minutes = normalizePlanMinutes(this.data.planMinutes)
+      const completedTasks = {}
+      if (old && old.date === todayKey() && Array.isArray(old.tasks)) {
+        for (const task of old.tasks) {
+          if (task.completedAt) completedTasks[task.id] = task.completedAt
+        }
+      }
+      const plan = buildDailyPlan({
+        dateKey: todayKey(),
+        minutes,
+        recommendedStage: this.recommendedStage,
+        reviewDueCount: this.reviewDueCount,
+        completedTasks
+      })
+      plan.updatedAt = old && old.date === plan.date ? (old.updatedAt || 0) : Date.now()
+      const before = JSON.stringify(old)
+      this.data.dailyPlan = plan
+      this.data.planMinutes = minutes
+      if (before !== JSON.stringify(plan)) this._persist()
+      return plan
+    },
+
+    setPlanMinutes(minutes) {
+      if (!this.data) return
+      this.data.planMinutes = normalizePlanMinutes(minutes)
+      this.ensureDailyPlan()
+    },
+
+    completePlanTask(taskId, completed = true) {
+      if (!this.data) return false
+      const plan = this.ensureDailyPlan()
+      const task = plan.tasks.find((item) => item.id === taskId)
+      if (!task) return false
+      task.completedAt = completed ? (task.completedAt || Date.now()) : 0
+      plan.completedCount = plan.tasks.filter((item) => item.completedAt).length
+      plan.percent = Math.round((plan.completedCount / plan.tasks.length) * 100)
+      plan.updatedAt = Date.now()
+      if (completed) this._touchCheckin()
+      this._persist()
+      return true
+    },
+
+    /* 从具体学习行为自动完成计划任务，避免用户重复打卡 */
+    syncPlanTask(taskId) {
+      const plan = this.dailyPlan
+      const task = plan && plan.tasks.find((item) => item.id === taskId)
+      if (task && !task.completedAt) this.completePlanTask(taskId, true)
+    },
+
     /* 设置每日学习目标（0 = 不设目标） */
     setDailyGoal(n) {
       if (!this.data) return
@@ -556,6 +620,7 @@ export const useProgressStore = defineStore('progress', {
       const day = this.data.stats.daily[key] || { stage: 0, quiz: 0, quizCorrect: 0, review: 0, spell: 0, dict: 0 }
       day[field] = (day[field] || 0) + n
       this.data.stats.daily[key] = day
+      if (field === 'listen') this.syncPlanTask('listening')
     },
 
     /* 词汇量快照（增长曲线用；同日覆盖，数量变化才记录） */
@@ -719,6 +784,7 @@ export const useProgressStore = defineStore('progress', {
         }
       }
       this.recordDaily('stage', 1)
+      this.syncPlanTask('lesson')
       this.snapshotVocab()
 
       // 推荐关卡推进：若下一关存在则推荐下一关
@@ -797,6 +863,7 @@ export const useProgressStore = defineStore('progress', {
       this.recordDaily('review', 1)
       this.recordDaily('quizCorrect', 1)
       this.recordDaily('quiz', 1)
+      this.syncPlanTask('review')
       this._touchCheckin()
       this._evaluateBadges()
       this._persist()

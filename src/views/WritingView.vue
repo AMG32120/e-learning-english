@@ -65,7 +65,9 @@
 import { computed, ref } from 'vue'
 import { WRITING_PROMPTS } from '../data/writing_prompts'
 import { chatWithAI } from '../services/ai'
+import { useProgressStore } from '../stores/progress'
 
+const progress = useProgressStore()
 const prompts = WRITING_PROMPTS
 const current = ref(prompts[0])
 const draft = ref('')
@@ -141,6 +143,7 @@ async function submit() {
       ]
     )
     feedback.value = reply
+    progress.syncPlanTask('output')
   } catch (e) {
     if (e.message === 'RATE_LIMIT') {
       error.value = 'AI 服务暂时限流，请等 15–30 秒再试。'

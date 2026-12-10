@@ -73,7 +73,9 @@ import BottomTab from '../components/BottomTab.vue'
 import { SCENARIOS, chatWithAI } from '../services/ai'
 import { speak, stopSpeak } from '../services/tts'
 import { isSpeechRecognitionSupported, createRecognizer, asrErrorText } from '../services/asr'
+import { useProgressStore } from '../stores/progress'
 
+const progress = useProgressStore()
 const scenario = ref('free')
 const messages = ref([])
 const input = ref('')
@@ -175,6 +177,7 @@ async function send() {
     const payload = [systemPrompt(), ...messages.value.map((m) => ({ role: m.role, content: m.content }))]
     const reply = await chatWithAI(payload, { signal: controller.signal })
     messages.value.push({ role: 'assistant', content: reply })
+    if (messages.value.filter((m) => m.role === 'user').length >= 2) progress.syncPlanTask('output')
     replay(reply)
   } catch (e) {
     if (e && e.name === 'AbortError') return

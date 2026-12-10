@@ -2,7 +2,20 @@
   <div>
     <main class="page-container">
       <h1 class="page-title">训练场</h1>
-      <p class="page-sub">拼写练习与听写训练，强化单词记忆</p>
+      <p class="page-sub">按弱项选择练习，所有训练记录都会保留</p>
+
+      <section class="training-tools" aria-label="专项训练入口">
+        <router-link v-for="tool in trainingTools" :key="tool.to" class="training-tool" :to="tool.to">
+          <span class="training-tool-icon" aria-hidden="true">{{ tool.icon }}</span>
+          <span class="training-tool-copy">
+            <strong>{{ tool.title }}</strong>
+            <small>{{ tool.desc }}</small>
+          </span>
+          <span class="training-tool-arrow" aria-hidden="true">→</span>
+        </router-link>
+      </section>
+
+      <h2 class="section-title">单词训练</h2>
 
       <!-- 页签 -->
       <div class="wb-tabs">
@@ -33,14 +46,6 @@
             开始训练（{{ Math.min(10, poolSize || 0) }} 词）
           </button>
           <p v-if="!poolSize" class="setup-hint">词池为空：先闯关学习或收藏生词，再来训练。</p>
-          <div class="more-links">
-            <router-link class="more-link" to="/flashcards">🃏 卡片快刷</router-link>
-            <router-link class="more-link" to="/shadow">🎙️ 跟读对比</router-link>
-            <router-link class="more-link" to="/vocabtest">📏 词汇量测试</router-link>
-            <router-link class="more-link" to="/listen">🎧 磨耳朵</router-link>
-            <router-link class="more-link" to="/writing">✍️ 写作批改</router-link>
-            <router-link class="more-link" to="/sentence">🧩 连词成句</router-link>
-          </div>
         </div>
       </section>
 
@@ -156,6 +161,19 @@ import { speak } from '../services/tts'
 
 const route = useRoute()
 const progress = useProgressStore()
+
+const trainingTools = [
+  { to: '/listen', icon: '听', title: '听力精听', desc: '听大意、查文本、再复听' },
+  { to: '/shadow', icon: '读', title: '跟读对比', desc: '模仿发音并回听自己的录音' },
+  { to: '/chat', icon: '说', title: 'AI 对话', desc: '围绕真实场景练习口语' },
+  { to: '/writing', icon: '写', title: '写作批改', desc: '练习邮件、日记与技术表达' },
+  { to: '/review', icon: '复', title: '间隔复习', desc: '优先处理今天到期的错词错题' },
+  { to: '/wordbook', icon: '词', title: '生词本与错题本', desc: '集中查看和巩固薄弱内容' },
+  { to: '/flashcards', icon: '卡', title: '卡片快刷', desc: '快速复习已学词汇' },
+  { to: '/quiz', icon: '测', title: '随机测验', desc: '检验不同关卡的掌握情况' },
+  { to: '/sentence', icon: '句', title: '连词成句', desc: '训练语序和句子组织能力' },
+  { to: '/vocabtest', icon: '量', title: '词汇量测试', desc: '阶段性了解自己的词汇水平' }
+]
 
 /* 页签模式：支持 /practice?mode=spell|dict */
 const mode = ref(route.query.mode === 'dict' ? 'dict' : 'spell')
@@ -420,22 +438,41 @@ onMounted(() => {
   text-align: center;
 }
 
-.more-links {
-  display: flex;
+.training-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-sm);
-  justify-content: center;
-  flex-wrap: wrap;
-  margin-top: var(--space-md);
+  margin-bottom: var(--space-lg);
 }
-
-.more-link {
-  font-size: 13px;
-  color: var(--c-primary);
-  text-decoration: none;
-  background: var(--c-bg-soft);
+.training-tool {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
   border: 1px solid var(--c-border);
-  border-radius: 16px;
-  padding: 6px 12px;
+  border-radius: 14px;
+  background: var(--c-bg-card);
+  color: inherit;
+  text-decoration: none;
+}
+.training-tool-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--c-primary-light);
+  color: var(--c-primary);
+  font-weight: 700;
+}
+.training-tool-copy { flex: 1; min-width: 0; }
+.training-tool-copy strong { display: block; font-size: 14px; }
+.training-tool-copy small { display: block; margin-top: 3px; color: var(--c-text-secondary); font-size: 12px; line-height: 1.5; }
+.training-tool-arrow { color: var(--c-text-muted); }
+.section-title { font-size: 17px; margin: 0 0 var(--space-md); }
+@media (max-width: 640px) {
+  .training-tools { grid-template-columns: 1fr; }
 }
 
 .btn-block {

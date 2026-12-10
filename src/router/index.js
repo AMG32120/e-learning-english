@@ -33,6 +33,12 @@ const routes = [
     meta: { title: '首页' }
   },
   {
+    path: '/plan',
+    name: 'plan',
+    component: () => import('../views/DailyPlanView.vue'),
+    meta: { title: '今日学习计划' }
+  },
+  {
     path: '/map',
     name: 'map',
     component: () => import('../views/MapView.vue'),
@@ -167,7 +173,7 @@ router.beforeEach((to) => {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
   if (to.meta.public && auth.isLoggedIn) {
-    return { path: '/map' }
+    return { path: '/plan' }
   }
   return true
 })
